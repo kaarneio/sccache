@@ -167,7 +167,7 @@ fn test_server_stats() {
     let (info, _cache_mode) = request_stats_with_cache_mode(conn).unwrap();
     assert_eq!(0, info.stats.compile_requests);
     // Include sccache ver (cli) to validate.
-    assert_eq!(env!("CARGO_PKG_VERSION"), info.version);
+    assert_eq!(concat!(env!("CARGO_PKG_VERSION"), "+kaarne"), info.version);
     // Now signal it to shut down.
     sender.send(ServerMessage::Shutdown).ok().unwrap();
     // Ensure that it shuts down.

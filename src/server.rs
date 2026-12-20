@@ -2310,7 +2310,8 @@ impl ServerInfo {
             basedirs = Vec::new();
             multi_level = None;
         }
-        let version = env!("CARGO_PKG_VERSION").to_string();
+        // "+kaarne" marks a build of the kaarne fork (d1trimfile branch).
+        let version = concat!(env!("CARGO_PKG_VERSION"), "+kaarne").to_string();
         Ok(ServerInfo {
             stats: ServerStats {
                 multi_level,
@@ -3360,6 +3361,15 @@ mod tests {
             "stderr delivered with CompileFinished"
         );
         assert_eq!(0, service.creator.lock().unwrap().children.len());
+    }
+
+    #[test]
+    fn test_server_info_version_carries_fork_marker() {
+        let runtime = Runtime::new().unwrap();
+        let info = runtime
+            .block_on(ServerInfo::new(ServerStats::default(), None))
+            .unwrap();
+        assert_eq!(info.version, concat!(env!("CARGO_PKG_VERSION"), "+kaarne"));
     }
 
     #[test]
