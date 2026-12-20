@@ -517,6 +517,7 @@ msvc_args!(static ARGS: [ArgInfo<ArgData>; _] = [
     msvc_take_arg!("clr:", OsString, Concatenated, PassThroughWithSuffix),
     msvc_take_arg!("constexpr:", OsString, Concatenated, PassThroughWithSuffix),
     msvc_flag!("d1nodatetime", PassThrough),
+    msvc_take_arg!("d1trimfile:", OsString, Concatenated, PassThroughWithSuffix),
     msvc_flag!("d20bforceinline", PassThrough),
     msvc_take_arg!("deps", PathBuf, Concatenated, DepFile),
     msvc_take_arg!("diagnostics:", OsString, Concatenated, PassThroughWithSuffix),
@@ -2933,6 +2934,40 @@ mod test {
         assert_eq!(1, outputs.len());
         assert!(preprocessor_args.is_empty());
         assert_eq!(common_args, ovec!["/Zl"]);
+    }
+
+    #[test]
+    fn test_parse_arguments_d1trimfile() {
+        for flag in ["/d1trimfile:C:\\src\\a=", "-d1trimfile:C:\\src\\a="] {
+            let args = ovec![flag, "-c", "foo.c", "/Fofoo.obj"];
+            let ParsedArguments {
+                input,
+                preprocessor_args,
+                common_args,
+                ..
+            } = match parse_arguments(args) {
+                CompilerArguments::Ok(args) => args,
+                o => panic!("Got unexpected parse result for {flag}: {o:?}"),
+            };
+            assert_eq!(Some("foo.c"), input.to_str());
+            assert!(preprocessor_args.is_empty());
+            // Passed to the preprocessor and the compiler alike, since it
+            // changes what __FILE__ expands to.
+            assert_eq!(common_args, ovec![flag]);
+        }
+
+        // With the tree's root as a basedir, two checkouts hash alike.
+        if cfg!(windows) {
+            let hash = |root: &str| {
+                let env = vec![(OsString::from("SCCACHE_BASEDIRS"), OsString::from(root))];
+                let basedirs = crate::config::compile_basedirs(&env, &[]);
+                let arg = OsString::from(format!("/d1trimfile:{root}="));
+                let mut m = crate::util::Digest::new();
+                crate::compiler::c::hash_arguments(&mut m, &[arg], &basedirs);
+                m.finish()
+            };
+            assert_eq!(hash("C:\\src\\a"), hash("C:\\src\\b"));
+        }
     }
 
     #[test]
